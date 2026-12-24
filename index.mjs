@@ -32,6 +32,7 @@ import { DEFAULT_SDK, buildConfigModels, fetchLiveModels } from "./lib/models.mj
 import { createPassthroughFetch } from "./lib/passthrough.mjs";
 
 export const PROVIDER_CN = "qwenwork-direct";
+export const PROVIDER_ENTERPRISE = "qwenwork-direct-enterprise";
 export const PROVIDER_INTL = "qwenwork-direct-intl";
 
 const SESSION_HEADER = "x-qwenwork-session";
@@ -73,9 +74,9 @@ function namedSession(input) {
 }
 
 /**
- * Factory for a zero-pollution QwenWork provider plugin (CN or Intl).
+ * Factory for a zero-pollution QwenWork provider plugin (CN, Enterprise VPC, or Intl).
  */
-export function makeQwenWorkPlugin({ siteId, providerId, displayName }) {
+export function makeQwenWorkPlugin({ siteId, providerId, displayName, enterpriseOnly = false }) {
   const site = siteOf(siteId);
 
   return async function qwenworkPlugin(_ctx, options = {}) {
@@ -124,85 +125,163 @@ export function makeQwenWorkPlugin({ siteId, providerId, displayName }) {
           };
         },
 
-        methods: [
-          {
-            type: "oauth",
-            label: `Reuse local ${displayName} login (Desktop App / DSH / magpie; falls back to browser)`,
-            labels: {
-              zh: `一键登录 ${displayName}（优先复用本机登录态，无凭据自动弹浏览器）`,
-            },
-            async authorize(_inputs, ctx) {
-              try {
-                const reused = await reuseLocalCredential(site.id, {
-                  ...options.authOptions,
-                  signal: ctx?.signal,
-                });
-                return {
-                  url: "",
-                  instructions: `已读取本机 ${displayName} 登录态（${reused.accountId}）`,
-                  method: "auto",
-                  async callback() {
-                    return reused;
-                  },
-                };
-              } catch {
-                // No valid local credential found — automatically fall back to browser PKCE login popup
-                const device = startDeviceLogin(site.id, {
-                  ...options.authOptions,
-                  signal: ctx?.signal,
-                });
-                return {
-                  ...device,
-                  instructions: `未检测到本机有效 ${displayName} 登录态，请在弹出的浏览器窗口中完成登录`,
-                };
-              }
-            },
-          },
-          {
-            type: "oauth",
-            label: `Sign in with ${displayName} (Browser Device Flow)`,
-            labels: {
-              zh: `使用浏览器登录 ${displayName}（跨平台设备授权）`,
-            },
-            authorize(_inputs, ctx) {
-              return startDeviceLogin(site.id, {
-                ...options.authOptions,
-                signal: ctx?.signal,
-              });
-            },
-          },
-          {
-            type: "oauth",
-            label: `Sign in with ${displayName} Enterprise (VPC / Dedicated Domain)`,
-            labels: {
-              zh: `使用企业专属域名登录 ${displayName}（VPC / 私有部署）`,
-            },
-            prompts: [
+        methods: enterpriseOnly
+          ? [
               {
-                type: "text",
-                key: "domain",
-                message: `企业专属网关域名（默认读取环境变量 QWENWORK_ENT_DOMAIN）`,
-                placeholder:
-                  site.id === SITE_INTL
-                    ? "your-company.vpc.qwenwork.ai"
-                    : "your-company.vpc.qwenwork.cn",
-                validate: (v) =>
-                  validateEnterpriseDomain(String(v ?? "").trim() || process.env.QWENWORK_ENT_DOMAIN),
+                type: "oauth",
+                label: `Reuse local ${displayName} login (Desktop App / DSH / magpie)`,
+                labels: {
+                  zh: `一键复用本机 ${displayName} 登录态（桌面 App / DSH / magpie）`,
+                },
+                async authorize(_inputs, ctx) {
+                  try {
+                    const reused = await reuseLocalCredential(site.id, {
+                      ...options.authOptions,
+                      targetProvider: providerId,
+                      enterpriseOnly: true,
+                      signal: ctx?.signal,
+                    });
+                    return {
+                      url: "",
+                      instructions: `已读取本机 ${displayName} 登录态（${reused.accountId}）`,
+                      method: "auto",
+                      async callback() {
+                        return reused;
+                      },
+                    };
+                  } catch (err) {
+                    const preset = String(process.env.QWENWORK_ENT_DOMAIN ?? "").trim();
+                    if (preset && !validateEnterpriseDomain(preset)) {
+                      const device = startDeviceLogin(site.id, {
+                        ...options.authOptions,
+                        enterpriseDomain: preset,
+                        signal: ctx?.signal,
+                      });
+                      return {
+                        ...device,
+                        instructions: `未检测到本机 ${displayName} 登录态，已使用 ${preset} 打开浏览器登录`,
+                      };
+                    }
+                    return {
+                      url: "",
+                      instructions: `${err?.message || "未检测到本机企业版登录态"}；请改选「输入企业专属域名登录」完成网页登录。`,
+                      method: "auto",
+                      async callback() {
+                        return { type: "failed", error: err?.message || "未检测到本机企业版登录态" };
+                      },
+                    };
+                  }
+                },
+              },
+              {
+                type: "oauth",
+                label: `Sign in with ${displayName} (VPC / Dedicated Domain)`,
+                labels: {
+                  zh: `输入企业专属域名登录 ${displayName}（VPC / 私有部署）`,
+                },
+                prompts: [
+                  {
+                    type: "text",
+                    key: "domain",
+                    message: `你企业的千问办公专属域名（默认读取 QWENWORK_ENT_DOMAIN）`,
+                    placeholder: "your-company.vpc.qwenwork.cn",
+                    validate: (v) =>
+                      validateEnterpriseDomain(String(v ?? "").trim() || process.env.QWENWORK_ENT_DOMAIN),
+                  },
+                ],
+                authorize(inputs, ctx) {
+                  const rawDomain =
+                    String(inputs?.domain ?? "").trim() || String(process.env.QWENWORK_ENT_DOMAIN ?? "").trim();
+                  const err = validateEnterpriseDomain(rawDomain);
+                  if (err) return { type: "failed", error: err };
+                  return startDeviceLogin(site.id, {
+                    ...options.authOptions,
+                    enterpriseDomain: rawDomain,
+                    signal: ctx?.signal,
+                  });
+                },
+              },
+            ]
+          : [
+              {
+                type: "oauth",
+                label: `Reuse local ${displayName} login (Desktop App / DSH / magpie; falls back to browser)`,
+                labels: {
+                  zh: `一键登录 ${displayName}（优先复用本机登录态，无凭据自动弹浏览器）`,
+                },
+                async authorize(_inputs, ctx) {
+                  try {
+                    const reused = await reuseLocalCredential(site.id, {
+                      ...options.authOptions,
+                      targetProvider: providerId,
+                      signal: ctx?.signal,
+                    });
+                    return {
+                      url: "",
+                      instructions: `已读取本机 ${displayName} 登录态（${reused.accountId}）`,
+                      method: "auto",
+                      async callback() {
+                        return reused;
+                      },
+                    };
+                  } catch {
+                    // No valid local credential found — automatically fall back to browser PKCE login popup
+                    const device = startDeviceLogin(site.id, {
+                      ...options.authOptions,
+                      signal: ctx?.signal,
+                    });
+                    return {
+                      ...device,
+                      instructions: `未检测到本机有效 ${displayName} 登录态，请在弹出的浏览器窗口中完成登录`,
+                    };
+                  }
+                },
+              },
+              {
+                type: "oauth",
+                label: `Sign in with ${displayName} (Browser Device Flow)`,
+                labels: {
+                  zh: `使用浏览器登录 ${displayName}（跨平台设备授权）`,
+                },
+                authorize(_inputs, ctx) {
+                  return startDeviceLogin(site.id, {
+                    ...options.authOptions,
+                    signal: ctx?.signal,
+                  });
+                },
+              },
+              {
+                type: "oauth",
+                label: `Sign in with ${displayName} Enterprise (VPC / Dedicated Domain)`,
+                labels: {
+                  zh: `使用企业专属域名登录 ${displayName}（VPC / 私有部署）`,
+                },
+                prompts: [
+                  {
+                    type: "text",
+                    key: "domain",
+                    message: `企业专属网关域名（默认读取环境变量 QWENWORK_ENT_DOMAIN）`,
+                    placeholder:
+                      site.id === SITE_INTL
+                        ? "your-company.vpc.qwenwork.ai"
+                        : "your-company.vpc.qwenwork.cn",
+                    validate: (v) =>
+                      validateEnterpriseDomain(String(v ?? "").trim() || process.env.QWENWORK_ENT_DOMAIN),
+                  },
+                ],
+                authorize(inputs, ctx) {
+                  const rawDomain =
+                    String(inputs?.domain ?? "").trim() || String(process.env.QWENWORK_ENT_DOMAIN ?? "").trim();
+                  const err = validateEnterpriseDomain(rawDomain);
+                  if (err) return { type: "failed", error: err };
+                  return startDeviceLogin(site.id, {
+                    ...options.authOptions,
+                    enterpriseDomain: rawDomain,
+                    signal: ctx?.signal,
+                  });
+                },
               },
             ],
-            authorize(inputs, ctx) {
-              const rawDomain =
-                String(inputs?.domain ?? "").trim() || String(process.env.QWENWORK_ENT_DOMAIN ?? "").trim();
-              const err = validateEnterpriseDomain(rawDomain);
-              if (err) return { type: "failed", error: err };
-              return startDeviceLogin(site.id, {
-                ...options.authOptions,
-                enterpriseDomain: rawDomain,
-                signal: ctx?.signal,
-              });
-            },
-          },
-        ],
 
         async usage(getAuth) {
           return fetchUsageForMagpie(getAuth, site.id, options.authOptions);
@@ -277,11 +356,18 @@ export function makeQwenWorkPlugin({ siteId, providerId, displayName }) {
 export const QwenWorkDirectPlugin = makeQwenWorkPlugin({
   siteId: SITE_CN,
   providerId: PROVIDER_CN,
-  displayName: "QwenWork Direct",
+  displayName: "QwenWork",
+});
+
+export const QwenWorkDirectEnterprisePlugin = makeQwenWorkPlugin({
+  siteId: SITE_CN,
+  providerId: PROVIDER_ENTERPRISE,
+  displayName: "QwenWork 企业版",
+  enterpriseOnly: true,
 });
 
 export const QwenWorkDirectIntlPlugin = makeQwenWorkPlugin({
   siteId: SITE_INTL,
   providerId: PROVIDER_INTL,
-  displayName: "QwenWork Direct Intl",
+  displayName: "QwenWork 国际版",
 });

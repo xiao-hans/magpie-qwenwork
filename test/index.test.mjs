@@ -7,7 +7,9 @@ import * as v1 from "../opencode.mjs";
 import v2Default from "../opencode2.mjs";
 import {
   PROVIDER_CN,
+  PROVIDER_ENTERPRISE,
   PROVIDER_INTL,
+  QwenWorkDirectEnterprisePlugin,
   QwenWorkDirectIntlPlugin,
   QwenWorkDirectPlugin,
 } from "../index.mjs";
@@ -59,7 +61,7 @@ describe("package & dual-face export contracts", () => {
 
   test("opencode.mjs exports ONLY plugin functions (OpenCode 1.x rule)", () => {
     const entries = Object.entries(v1);
-    expect(entries.length).toBe(2);
+    expect(entries.length).toBe(3);
     for (const [name, fn] of entries) {
       expect(typeof fn).toBe("function");
       expect(name).toMatch(/Plugin$/);
@@ -72,21 +74,30 @@ describe("package & dual-face export contracts", () => {
     expect(typeof v2Default.setup).toBe("function");
   });
 
-  test("provider IDs cover CN + Intl and never collide with packages/qoder", async () => {
+  test("provider IDs cover CN + Enterprise + Intl and never collide with packages/qoder", async () => {
     const cn = await QwenWorkDirectPlugin({});
+    const ent = await QwenWorkDirectEnterprisePlugin({});
     const intl = await QwenWorkDirectIntlPlugin({});
     expect(cn.auth.provider).toBe(PROVIDER_CN);
+    expect(ent.auth.provider).toBe(PROVIDER_ENTERPRISE);
     expect(intl.auth.provider).toBe(PROVIDER_INTL);
-    expect(RESERVED_QODER_IDS.has(cn.auth.provider)).toBe(false);
-    expect(RESERVED_QODER_IDS.has(intl.auth.provider)).toBe(false);
-    expect(cn.auth.provider).not.toBe(intl.auth.provider);
+    for (const id of [cn.auth.provider, ent.auth.provider, intl.auth.provider]) {
+      expect(RESERVED_QODER_IDS.has(id)).toBe(false);
+    }
+    expect(new Set([cn.auth.provider, ent.auth.provider, intl.auth.provider]).size).toBe(3);
 
     const cfg = {};
     await cn.config(cfg);
+    await ent.config(cfg);
     await intl.config(cfg);
+    expect(cfg.provider[PROVIDER_CN].name).toBe("QwenWork");
+    expect(cfg.provider[PROVIDER_ENTERPRISE].name).toBe("QwenWork 企业版");
+    expect(cfg.provider[PROVIDER_INTL].name).toBe("QwenWork 国际版");
     expect(cfg.provider[PROVIDER_CN].api).toBe("https://gateway.qwenwork.cn");
+    expect(cfg.provider[PROVIDER_ENTERPRISE].api).toBe("https://gateway.qwenwork.cn");
     expect(cfg.provider[PROVIDER_INTL].api).toBe("https://gateway.qwenwork.ai");
     expect(Object.keys(cfg.provider[PROVIDER_CN].models).length).toBeGreaterThan(0);
+    expect(Object.keys(cfg.provider[PROVIDER_ENTERPRISE].models).length).toBeGreaterThan(0);
     expect(Object.keys(cfg.provider[PROVIDER_INTL].models).length).toBeGreaterThan(0);
   });
 });
