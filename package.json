@@ -1,0 +1,40 @@
+{
+  "name": "opencode-qwenwork",
+  "version": "0.1.0",
+  "description": "Zero-pollution passthrough OpenCode / magpie plugin for QwenWork (CN public cloud, Enterprise VPC, and International qwenwork.ai)",
+  "type": "module",
+  "main": "./opencode.mjs",
+  "exports": {
+    ".": "./opencode2.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "opencode.mjs",
+    "opencode2.mjs",
+    "lib/",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "magpie",
+    "qwenwork",
+    "qwen"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xiao-hans/magpie-qwenwork"
+  },
+  "scripts": {
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@xiao-hans/dsh-qwen-connect": "^0.4.4"
+  },
+  "magpie": {
+    "icon": "https://raw.githubusercontent.com/xiao-hans/magpie-qwenwork/main/icon.svg"
+  }
+}

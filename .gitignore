@@ -1,0 +1,32 @@
+# Dependencies & lockfiles
+node_modules/
+bun.lock
+package-lock.json
+
+# Build, temp & logs
+dist/
+tmp/
+.tmp/
+coverage/
+*.log
+*.tgz
+*.bak-*
+
+# Secrets & env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Local AI agent tooling (workstation-specific)
+.agents/
+.claude/
+.pi/
+AGENTS.md
+CLAUDE.md
