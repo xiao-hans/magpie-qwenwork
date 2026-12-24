@@ -52,11 +52,14 @@ magpie plugin add magpie-qwen
 安装完成后，按所使用的站点登录：
 
 ```bash
-# 国内版 / 企业 VPC
-magpie plugin login qwenwork-direct
+# 国内版（公有云）
+magpie plugin login qwenwork
+
+# 企业版（VPC / 专属域名）
+magpie plugin login qwenwork-enterprise
 
 # 国际版
-magpie plugin login qwenwork-direct-intl
+magpie plugin login qwenwork-intl
 ```
 
 登录成功后，在客户端的模型列表中选择所需模型即可使用。
@@ -85,8 +88,9 @@ magpie plugin login qwenwork-direct-intl
 
 | 站点 | Provider ID |
 | :--- | :--- |
-| 国内版（公有云、企业 VPC） | `qwenwork-direct` |
-| 国际版（qwenwork.ai） | `qwenwork-direct-intl` |
+| 国内版（公有云） | `qwenwork` |
+| 企业版（企业 VPC / 专属域名） | `qwenwork-enterprise` |
+| 国际版（qwenwork.ai） | `qwenwork-intl` |
 
 登录时可选择以下方式：
 

@@ -1,12 +1,10 @@
 /**
  * magpie-qwen — Zero-pollution passthrough plugin for magpie and OpenCode (1.x & 2.x).
  *
- * Covers both QwenWork sites:
- *   - qwenwork-direct      (CN public cloud gateway.qwenwork.cn + Enterprise VPC)
- *   - qwenwork-direct-intl (International gateway.qwenwork.ai + Enterprise dedicated domain)
- *
- * Provider IDs intentionally avoid `qwenwork`, `qwenwork-intl`, and `qwenwork-enterprise`
- * (reserved by @magpie-community/opencode-qoder-auth).
+ * Drop-in replacement covering all three QwenWork provider IDs:
+ *   - qwenwork            (CN public cloud gateway.qwenwork.cn)
+ *   - qwenwork-enterprise (Enterprise VPC / dedicated domain)
+ *   - qwenwork-intl       (International gateway.qwenwork.ai)
  */
 
 import fs from "node:fs";
@@ -31,9 +29,9 @@ import {
 import { DEFAULT_SDK, buildConfigModels, fetchLiveModels } from "./lib/models.mjs";
 import { createPassthroughFetch } from "./lib/passthrough.mjs";
 
-export const PROVIDER_CN = "qwenwork-direct";
-export const PROVIDER_ENTERPRISE = "qwenwork-direct-enterprise";
-export const PROVIDER_INTL = "qwenwork-direct-intl";
+export const PROVIDER_CN = "qwenwork";
+export const PROVIDER_ENTERPRISE = "qwenwork-enterprise";
+export const PROVIDER_INTL = "qwenwork-intl";
 
 const SESSION_HEADER = "x-qwenwork-session";
 

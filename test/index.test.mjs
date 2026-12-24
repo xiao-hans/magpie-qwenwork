@@ -74,16 +74,16 @@ describe("package & dual-face export contracts", () => {
     expect(typeof v2Default.setup).toBe("function");
   });
 
-  test("provider IDs cover CN + Enterprise + Intl and never collide with packages/qoder", async () => {
+  test("provider IDs match standard QwenWork IDs (CN + Enterprise + Intl) for drop-in replacement", async () => {
     const cn = await QwenWorkDirectPlugin({});
     const ent = await QwenWorkDirectEnterprisePlugin({});
     const intl = await QwenWorkDirectIntlPlugin({});
-    expect(cn.auth.provider).toBe(PROVIDER_CN);
-    expect(ent.auth.provider).toBe(PROVIDER_ENTERPRISE);
-    expect(intl.auth.provider).toBe(PROVIDER_INTL);
-    for (const id of [cn.auth.provider, ent.auth.provider, intl.auth.provider]) {
-      expect(RESERVED_QODER_IDS.has(id)).toBe(false);
-    }
+    expect(cn.auth.provider).toBe("qwenwork");
+    expect(ent.auth.provider).toBe("qwenwork-enterprise");
+    expect(intl.auth.provider).toBe("qwenwork-intl");
+    expect(PROVIDER_CN).toBe("qwenwork");
+    expect(PROVIDER_ENTERPRISE).toBe("qwenwork-enterprise");
+    expect(PROVIDER_INTL).toBe("qwenwork-intl");
     expect(new Set([cn.auth.provider, ent.auth.provider, intl.auth.provider]).size).toBe(3);
 
     const cfg = {};
@@ -99,6 +99,16 @@ describe("package & dual-face export contracts", () => {
     expect(Object.keys(cfg.provider[PROVIDER_CN].models).length).toBeGreaterThan(0);
     expect(Object.keys(cfg.provider[PROVIDER_ENTERPRISE].models).length).toBeGreaterThan(0);
     expect(Object.keys(cfg.provider[PROVIDER_INTL].models).length).toBeGreaterThan(0);
+
+    // Drop-in compatibility: legacy @magpie-community/opencode-qoder-auth record (vpc/enterpriseHost, no endpoint)
+    const legacyRecord = {
+      type: "oauth",
+      access: "legacy-vpc-token",
+      expires: Date.now() + 3_600_000,
+      vpc: "acme.vpc.qwenwork.cn",
+      enterpriseHost: "acme.vpc.qwenwork.cn",
+    };
+    expect(resolveRecordEndpoint(legacyRecord, "cn")).toBe("https://acme.vpc.qwenwork.cn");
   });
 });
 
@@ -336,7 +346,7 @@ describe("actionable failure handling (offline / missing auth / 4xx-5xx)", () =>
     expect(res.status).toBe(401);
     const json = await res.json();
     expect(json.error.type).toBe("authentication_error");
-    expect(json.error.message).toContain("magpie plugin login qwenwork-direct");
+    expect(json.error.message).toContain("magpie plugin login qwenwork");
   });
 
   test("network offline returns actionable 502 JSON naming the gateway", async () => {
@@ -545,7 +555,7 @@ describe("local credential reuse & VPC endpoint derivation", () => {
     fs.writeFileSync(
       magpieAuthPath,
       JSON.stringify({
-        "qwenwork-direct": {
+        "qwenwork": {
           type: "oauth",
           access: "tok-1",
           expires: Date.now() + 7_200_000,
