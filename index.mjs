@@ -1,5 +1,5 @@
 /**
- * opencode-qwenwork — Zero-pollution passthrough plugin for magpie and OpenCode (1.x & 2.x).
+ * magpie-qwen — Zero-pollution passthrough plugin for magpie and OpenCode (1.x & 2.x).
  *
  * Covers both QwenWork sites:
  *   - qwenwork-direct      (CN public cloud gateway.qwenwork.cn + Enterprise VPC)

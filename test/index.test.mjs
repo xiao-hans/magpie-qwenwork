@@ -45,7 +45,10 @@ function makeFakeJwt(payload) {
 describe("package & dual-face export contracts", () => {
   test("package.json follows magpie / OpenCode 1.x + 2.x shape", () => {
     const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-    expect(pkg.name).toBe("opencode-qwenwork");
+    expect(pkg.name).toBe("magpie-qwen");
+    expect(Buffer.byteLength(pkg.magpie.name, "utf8")).toBeLessThanOrEqual(80);
+    expect(Buffer.byteLength(pkg.magpie.summary.zh, "utf8")).toBeLessThanOrEqual(300);
+    expect(Buffer.byteLength(pkg.magpie.summary.en, "utf8")).toBeLessThanOrEqual(300);
     expect(pkg.type).toBe("module");
     expect(pkg.main).toBe("./opencode.mjs");
     expect(pkg.exports?.["."]).toBe("./opencode2.mjs");

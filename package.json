@@ -1,5 +1,5 @@
 {
-  "name": "opencode-qwenwork",
+  "name": "magpie-qwen",
   "version": "0.1.0",
   "description": "Zero-pollution passthrough OpenCode / magpie plugin for QwenWork (CN public cloud, Enterprise VPC, and International qwenwork.ai)",
   "type": "module",
@@ -20,13 +20,14 @@
     "opencode",
     "opencode-plugin",
     "magpie",
+    "magpie-plugin",
     "qwenwork",
     "qwen"
   ],
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/xiao-hans/magpie-qwenwork"
+    "url": "git+https://github.com/xiao-hans/magpie-qwenwork.git"
   },
   "scripts": {
     "test": "bun test"
@@ -35,6 +36,11 @@
     "@xiao-hans/dsh-qwen-connect": "^0.4.4"
   },
   "magpie": {
+    "name": "千问办公直连 QwenWork Direct",
+    "summary": {
+      "zh": "千问办公（QwenWork）零污染直连插件：原生 MaaS 协议原样透传 messages 与 tools，支持国内公有云、企业 VPC 与国际版，自动复用本机登录态。",
+      "en": "Zero-pollution direct passthrough for QwenWork (CN public cloud, Enterprise VPC & Intl) over native MaaS protocols with local login reuse."
+    },
     "icon": "https://raw.githubusercontent.com/xiao-hans/magpie-qwenwork/main/icon.svg"
   }
 }

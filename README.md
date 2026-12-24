@@ -43,10 +43,10 @@ git clone https://github.com/xiao-hans/magpie-qwenwork.git
 magpie plugin add ./magpie-qwenwork
 ```
 
-npm 包名为 `opencode-qwenwork`，发布至 npm 后也可使用：
+npm 包名为 `magpie-qwen`，也可直接通过 npm 安装：
 
 ```bash
-magpie plugin add opencode-qwenwork
+magpie plugin add magpie-qwen
 ```
 
 安装完成后，按所使用的站点登录：
@@ -71,11 +71,11 @@ magpie plugin login qwenwork-direct-intl
   opencode plugin add github:xiao-hans/magpie-qwenwork
   ```
 
-- **1.x**：npm 包发布后，可将 `opencode-qwenwork` 加入 `opencode.json` 的 `plugin` 数组，参见 [1.x 插件文档](https://opencode.ai/v1/docs/plugins/)。
+- **1.x**：可将 `magpie-qwen` 加入 `opencode.json` 的 `plugin` 数组，参见 [1.x 插件文档](https://opencode.ai/v1/docs/plugins/)。
 
   ```json
   {
-    "plugin": ["opencode-qwenwork"]
+    "plugin": ["magpie-qwen"]
   }
   ```
 
