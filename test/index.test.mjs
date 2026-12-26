@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 
 import * as v1 from "../opencode.mjs";
-import v2Default from "../opencode2.mjs";
+import v2Default, { internalOf, modelOf } from "../opencode2.mjs";
 import {
   PROVIDER_CN,
   PROVIDER_ENTERPRISE,
@@ -27,6 +27,7 @@ import {
   buildConfigModels,
   fetchLiveModels,
   sdkForFormat,
+  toRuntimeModel,
 } from "../lib/models.mjs";
 
 const RESERVED_QODER_IDS = new Set([
@@ -657,6 +658,142 @@ describe("dynamic model catalog & per-model native SDK mapping", () => {
       xhigh: { reasoningEffort: "xhigh" },
     });
     expect(live["deepseek-flash"].api.npm).toBe("@ai-sdk/openai-compatible");
+  });
+
+  test("declares full multimodal capabilities accurately across bootstrap, live catalog, and opencode2 modelOf", async () => {
+    const baseURL = "https://gateway.qwenwork.cn";
+    const prov = { baseURL, npm: "@ai-sdk/openai-compatible" };
+    const cfgModels = buildConfigModels("cn", baseURL);
+
+    // Bootstrap config models
+    expect(cfgModels["minimax-m4"].attachment).toBe(true);
+    expect(cfgModels["minimax-m4"].modalities).toEqual({
+      input: ["text", "image", "video"],
+      output: ["text"],
+    });
+    const mm4FromConfig = modelOf(PROVIDER_CN, prov, "minimax-m4", internalOf(PROVIDER_CN, { api: baseURL }, "minimax-m4", cfgModels["minimax-m4"]));
+    expect(mm4FromConfig.capabilities.input).toEqual(["text", "image", "video"]);
+    expect(mm4FromConfig.capabilities.output).toEqual(["text"]);
+
+    expect(cfgModels["qwen4-max"].attachment).toBe(true);
+    expect(cfgModels["qwen4-max"].modalities).toEqual({
+      input: ["text", "image", "video", "pdf"],
+      output: ["text"],
+    });
+
+    for (const id of ["glm-5.3", "deepseek-v4-pro", "pro"]) {
+      expect(cfgModels[id].attachment).toBe(false);
+      expect(cfgModels[id].modalities).toEqual({ input: ["text"], output: ["text"] });
+    }
+
+    // Live chat-modes-v2 catalog including upstream is_vl:false bugs and rich modalities
+    const mockFetch = async () =>
+      new Response(
+        JSON.stringify({
+          schema_version: 2,
+          catalog: [
+            { key: "minimax-m4", format: "anthropic/messages", display_name: "MiniMax-M4", is_vl: false },
+            { key: "glm-5.4", format: "openai/chat-completions", display_name: "GLM-5.4", is_vl: false },
+            { key: "glm-5.3-flash", format: "openai/chat-completions", display_name: "GLM-5.3-Flash", is_vl: false },
+            { key: "glm-5.3", format: "openai/chat-completions", display_name: "GLM-5.3", is_vl: false },
+            { key: "deepseek-v4-pro", format: "openai/chat-completions", display_name: "DeepSeek-V4-Pro", is_vl: false },
+            {
+              key: "gemini-3-pro",
+              format: "gemini",
+              display_name: "Gemini 3 Pro",
+              input_modalities: ["text", "image", "audio", "video", "pdf"],
+              output_modalities: ["text", "audio"],
+            },
+            { key: "qwen3-omni", format: "openai/chat-completions", display_name: "Qwen3-Omni", is_vl: false },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+
+    const live = await fetchLiveModels({
+      siteId: "cn",
+      providerId: PROVIDER_CN,
+      endpoint: baseURL,
+      token: "tok",
+      fetchImpl: mockFetch,
+    });
+
+    expect(live["minimax-m4"].capabilities.attachment).toBe(true);
+    expect(live["minimax-m4"].capabilities.input).toEqual({
+      text: true,
+      image: true,
+      audio: false,
+      video: true,
+      pdf: false,
+    });
+    expect(live["minimax-m4"].modalities).toEqual({
+      input: ["text", "image", "video"],
+      output: ["text"],
+    });
+    expect(modelOf(PROVIDER_CN, prov, "minimax-m4", live["minimax-m4"]).capabilities.input).toEqual([
+      "text",
+      "image",
+      "video",
+    ]);
+
+    for (const id of ["glm-5.4", "glm-5.3-flash"]) {
+      expect(live[id].capabilities.attachment).toBe(true);
+      expect(live[id].capabilities.input).toEqual({
+        text: true,
+        image: true,
+        audio: false,
+        video: true,
+        pdf: true,
+      });
+    }
+
+    for (const id of ["glm-5.3", "deepseek-v4-pro"]) {
+      expect(live[id].capabilities.attachment).toBe(false);
+      expect(live[id].capabilities.input).toEqual({
+        text: true,
+        image: false,
+        audio: false,
+        video: false,
+        pdf: false,
+      });
+    }
+
+    expect(live["gemini-3-pro"].capabilities.attachment).toBe(true);
+    expect(live["gemini-3-pro"].capabilities.input).toEqual({
+      text: true,
+      image: true,
+      audio: true,
+      video: true,
+      pdf: true,
+    });
+    expect(live["gemini-3-pro"].capabilities.output).toEqual({
+      text: true,
+      image: false,
+      audio: true,
+      video: false,
+      pdf: false,
+    });
+    const geminiV2 = modelOf(PROVIDER_CN, prov, "gemini-3-pro", live["gemini-3-pro"]);
+    expect(geminiV2.capabilities.input).toEqual(["text", "audio", "image", "video", "pdf"]);
+    expect(geminiV2.capabilities.output).toEqual(["text", "audio"]);
+
+    expect(live["qwen3-omni"].capabilities.attachment).toBe(true);
+    expect(live["qwen3-omni"].capabilities.input).toEqual({
+      text: true,
+      image: true,
+      audio: true,
+      video: true,
+      pdf: false,
+    });
+
+    // Explicit upstream structured restriction overrides known model rule
+    const restricted = toRuntimeModel(
+      { key: "minimax-m4", format: "anthropic/messages", input_modalities: ["text"] },
+      { providerId: PROVIDER_CN, baseURL },
+    );
+    expect(restricted.capabilities.attachment).toBe(false);
+    expect(restricted.capabilities.input.image).toBe(false);
+    expect(restricted.modalities).toEqual({ input: ["text"], output: ["text"] });
   });
 
   test("fetchUsageForMagpie queries the account's own VPC baseUrl and formats quota windows", async () => {

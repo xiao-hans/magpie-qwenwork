@@ -1,6 +1,6 @@
 {
   "name": "magpie-qwen",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Zero-pollution passthrough OpenCode / magpie plugin for QwenWork (CN public cloud, Enterprise VPC, and International qwenwork.ai)",
   "type": "module",
   "main": "./opencode.mjs",
@@ -33,7 +33,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@xiao-hans/dsh-qwen-connect": "^0.4.4"
+    "@xiao-hans/dsh-qwen-connect": "^0.4.6"
   },
   "magpie": {
     "name": "千问办公 QwenWork",

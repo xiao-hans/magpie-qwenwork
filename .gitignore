@@ -26,7 +26,14 @@ Thumbs.db
 
 # Local AI agent tooling (workstation-specific)
 .agents/
+**/.agents/
 .claude/
+**/.claude/
+**/.claude/settings.local.json
 .pi/
-AGENTS.md
-CLAUDE.md
+/AGENTS.md
+**/AGENTS.md
+/CLAUDE.md
+**/CLAUDE.md
+/docs/
+**/docs/
